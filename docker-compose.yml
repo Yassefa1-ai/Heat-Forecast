@@ -1,0 +1,25 @@
+services:
+  heat-forecast:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: heat-forecast
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    environment:
+      TZ: America/Los_Angeles
+    volumes:
+      - ./data:/app/data:ro
+      - ./cache:/app/cache
+      - ./output:/app/output
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: heat-forecast-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - heat-forecast

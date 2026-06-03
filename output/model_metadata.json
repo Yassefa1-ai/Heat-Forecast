@@ -1,0 +1,7 @@
+{
+  "generated_at": "2026-06-01T13:00:08Z",
+  "selected_model": "Poisson",
+  "model_aic": 1021.375,
+  "model_mae_cv": 5.583,
+  "total_cases_loaded": 1430
+}

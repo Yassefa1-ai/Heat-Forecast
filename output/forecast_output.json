@@ -1,0 +1,50 @@
+{
+  "status": "ok",
+  "generated_at": "2026-06-01T13:00:08Z",
+  "present_day": "2026-06-01",
+  "forecast_window_start": "2026-06-01",
+  "forecast_window_end": "2026-06-14",
+  "data_last_updated": "2025-10-27",
+  "data_staleness_days": 217,
+  "data_freshness_warning": "Warning: source data is 217 days stale. Forecasts may not reflect current conditions.",
+  "model_used": "Poisson",
+  "model_aic": 1021.375,
+  "model_bic": 1045.622,
+  "model_mae_cv": 5.583,
+  "weekly_forecasts": [
+    {
+      "week_ending": "2026-06-07",
+      "days_in_window": 7,
+      "predicted_count": 6.021,
+      "ci_80_lower": 3.0,
+      "ci_80_upper": 9.0,
+      "ci_95_lower": 2.0,
+      "ci_95_upper": 11.0
+    },
+    {
+      "week_ending": "2026-06-14",
+      "days_in_window": 7,
+      "predicted_count": 12.16,
+      "ci_80_lower": 8.0,
+      "ci_80_upper": 17.0,
+      "ci_95_lower": 6.0,
+      "ci_95_upper": 19.0
+    }
+  ],
+  "total_14day_predicted": 18.181,
+  "total_14day_ci_80": [
+    11.0,
+    26.0
+  ],
+  "total_14day_ci_95": [
+    8.0,
+    30.0
+  ],
+  "source_files": [
+    "Heat Deaths EOY 2025 (1).xlsx",
+    "Heat Related 2021-2024.csv",
+    "Heat Related 2024 EOY Coroner-dataset.xlsx"
+  ],
+  "total_cases_loaded": 1430,
+  "model_selection_ran": false
+}

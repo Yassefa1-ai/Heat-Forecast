@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="21600">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <title>Las Vegas Heat Forecast</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .weather-scroll::-webkit-scrollbar { height: 8px; }
+    .weather-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    @media (max-width: 768px) {
+      #mapFrame { pointer-events: none; }
+      #mapEscapeButton { display: none; }
+      #mapEscapeButton.active { display: inline-flex; }
+      #mapOverlay.hidden-mobile-overlay { display: none; }
+    }
+    @media (min-width: 769px) {
+      #mapOverlay, #mapEscapeButton { display: none !important; }
+      #mapFrame { pointer-events: auto; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <main class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
+    <header class="mb-5 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950 p-5 shadow-2xl sm:p-7">
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.35em] text-sky-300">Clark County Heat Intelligence</p>
+          <h1 class="mt-3 max-w-4xl text-3xl font-black tracking-tight text-white sm:text-5xl">
+            14-Day Heat-Related Death Forecast
+          </h1>
+          <div class="mt-4 grid max-w-4xl gap-3 text-sm leading-6 text-slate-300 md:grid-cols-2">
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold uppercase tracking-widest text-slate-500">Forecast window</p>
+              <p class="mt-1 font-semibold text-slate-100">
+                {{ format_human_date(forecast.get('forecast_window_start')) }}
+              </p>
+              <p class="text-slate-400">through</p>
+              <p class="font-semibold text-slate-100">
+                {{ format_human_date(forecast.get('forecast_window_end')) }}
+              </p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+              <p class="text-xs font-semibold uppercase tracking-widest text-slate-500">Last updated</p>
+              <p class="mt-1 font-semibold text-slate-100">
+                {{ format_pacific_datetime(forecast.get('generated_at')) }}
+              </p>
+              <p class="mt-1 text-xs text-slate-400">Displayed in Pacific time.</p>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-3xl border border-sky-300/20 bg-sky-400/10 p-4 text-center shadow-xl lg:min-w-72">
+          <p class="text-xs font-semibold uppercase tracking-widest text-sky-200">Predicted deaths</p>
+          <p class="mt-1 text-6xl font-black text-white">{{ format_prediction(forecast.get('total_14day_predicted')) }}</p>
+          <p class="mt-1 text-xs text-slate-300">Rounded display; API keeps precise model values.</p>
+        </div>
+      </div>
+    </header>
+
+    {% if forecast.get('status') != 'ok' %}
+    <section class="mb-5 rounded-2xl border border-red-400/50 bg-red-950/50 p-4 shadow-xl">
+      <h2 class="font-semibold text-red-100">Forecast is currently degraded</h2>
+      <p class="mt-1 text-sm text-red-100/90">{{ forecast.get('message', 'The model failed, but the API is still returning valid JSON.') }}</p>
+    </section>
+    {% endif %}
+
+    {% if forecast.get('data_staleness_days') is not none and forecast.get('data_staleness_days')|int > 21 %}
+    <section class="mb-5 rounded-2xl border border-amber-300/50 bg-amber-950/40 p-4 shadow-xl">
+      <h2 class="font-semibold text-amber-100">Data freshness warning</h2>
+      <p class="mt-1 text-sm text-amber-100/90">
+        Warning: source data is {{ forecast.get('data_staleness_days') }} days stale. Forecasts may not reflect current conditions.
+      </p>
+    </section>
+    {% endif %}
+
+    <section class="mb-5 rounded-[2rem] border border-white/10 bg-white/[0.06] p-4 shadow-2xl sm:p-5">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.3em] text-amber-200">Next 7 days</p>
+          <h2 class="mt-1 text-2xl font-bold text-white">Weather and heat outlook</h2>
+          <p class="mt-1 text-sm text-slate-300">{{ weather.get('summary', 'Weather forecast unavailable.') }}</p>
+        </div>
+        <p class="text-xs text-slate-400">Provider: {{ weather.get('provider', 'Open-Meteo') }}</p>
+      </div>
+
+      {% if weather.get('days') %}
+      <div class="weather-scroll mt-4 flex gap-3 overflow-x-auto pb-2">
+        {% for day in weather.get('days', []) %}
+        <article class="min-w-[135px] rounded-2xl border border-white/10 bg-slate-900/70 p-4 text-center shadow-lg">
+          <p class="text-sm font-semibold text-slate-300">{{ day.get('label') }}</p>
+          <p class="mt-1 text-xs text-slate-500">{{ day.get('date') }}</p>
+          <p class="mt-3 text-4xl">{{ day.get('icon') }}</p>
+          <p class="mt-2 text-sm font-medium text-slate-200">{{ day.get('description') }}</p>
+          <p class="mt-3 text-2xl font-black text-white">{{ day.get('temp_max_f', 'n/a') }}°</p>
+          <p class="text-xs text-slate-400">Low {{ day.get('temp_min_f', 'n/a') }}°F</p>
+          <div class="mt-3 rounded-xl bg-white/5 p-2 text-xs text-slate-300">
+            <p>{{ day.get('heat_risk', 'Unknown') }} risk</p>
+            <p>{{ day.get('precip_probability', 0) }}% rain · {{ day.get('wind_mph', 'n/a') }} mph</p>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="mt-4 rounded-2xl border border-amber-300/30 bg-amber-950/30 p-4 text-sm text-amber-100">
+        Weather forecast is temporarily unavailable. The heat-death model and map can still be used.
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="grid gap-4 md:grid-cols-4">
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl md:col-span-2">
+        <p class="text-sm text-slate-400">14-day prediction range</p>
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+          <div class="rounded-xl bg-slate-900/70 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">80% interval</p>
+            <p class="mt-1 text-2xl font-bold">{{ format_interval(forecast.get('total_14day_ci_80')) }}</p>
+          </div>
+          <div class="rounded-xl bg-slate-900/70 p-4">
+            <p class="text-xs uppercase tracking-wide text-slate-400">95% interval</p>
+            <p class="mt-1 text-2xl font-bold">{{ format_interval(forecast.get('total_14day_ci_95')) }}</p>
+          </div>
+        </div>
+        <p class="mt-4 text-sm leading-6 text-slate-300">
+          The tilde marker, such as <span class="font-semibold text-white">~2</span>, means the model is close to that whole number but not far enough above the threshold to round up.
+        </p>
+      </div>
+
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl">
+        <p class="text-sm text-slate-400">Model selected</p>
+        <p class="mt-2 text-2xl font-bold">{{ forecast.get('model_used', 'n/a') }}</p>
+        <p class="mt-3 text-sm leading-6 text-slate-300">{{ model_description }}</p>
+        <p class="mt-3 text-xs text-slate-400">AIC: {{ forecast.get('model_aic', 'n/a') }} · CV MAE: {{ forecast.get('model_mae_cv', 'n/a') }}</p>
+      </div>
+
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl">
+        <p class="text-sm text-slate-400">Source freshness</p>
+        <p class="mt-2 text-2xl font-bold">{{ forecast.get('data_last_updated', 'n/a') }}</p>
+        <p class="mt-3 text-sm text-slate-300">Staleness: {{ forecast.get('data_staleness_days', 'n/a') }} days</p>
+        <p class="text-sm text-slate-300">Health: {{ health.get('status', 'unknown') }}</p>
+      </div>
+    </section>
+
+    <section class="mt-5 grid gap-5 lg:grid-cols-5">
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-xl lg:col-span-2">
+        <div class="mb-4">
+          <p class="text-xs font-semibold uppercase tracking-[0.25em] text-sky-300">Prediction chart</p>
+          <h2 class="mt-1 text-xl font-semibold">Weekly forecast and confidence range</h2>
+          <p class="mt-2 text-sm leading-6 text-slate-400">
+            This chart breaks the 14-day forecast into the calendar weeks it touches. Each bar is the model's expected number of heat-related deaths for the days inside the forecast window.
+          </p>
+        </div>
+
+        <div class="mb-4 grid gap-2 text-sm sm:grid-cols-3">
+          <div class="rounded-2xl border border-sky-300/20 bg-sky-400/10 p-3">
+            <p class="font-semibold text-sky-100">Bar height</p>
+            <p class="mt-1 text-xs leading-5 text-slate-300">Expected deaths for that forecast segment.</p>
+          </div>
+          <div class="rounded-2xl border border-cyan-300/20 bg-cyan-400/10 p-3">
+            <p class="font-semibold text-cyan-100">Bright range line</p>
+            <p class="mt-1 text-xs leading-5 text-slate-300">80% likely range. Narrower and more practical.</p>
+          </div>
+          <div class="rounded-2xl border border-slate-300/20 bg-white/5 p-3">
+            <p class="font-semibold text-slate-100">Pale range line</p>
+            <p class="mt-1 text-xs leading-5 text-slate-300">95% wider range. Shows more uncertainty.</p>
+          </div>
+        </div>
+
+        <div class="h-80">
+          <canvas id="forecastChart"></canvas>
+        </div>
+
+        <div class="mt-4 rounded-2xl border border-white/10 bg-slate-900/70 p-4 text-sm leading-6 text-slate-300">
+          <p class="font-semibold text-slate-100">How to read it</p>
+          <p class="mt-1">
+            A taller bar means the model expects more heat-related deaths. The vertical lines show uncertainty: the shorter bright line is the main confidence range, while the longer pale line is a more cautious range.
+          </p>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-xl lg:col-span-3">
+        <div class="border-b border-white/10 p-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-xl font-semibold">Interactive heat-death ZIP map</h2>
+              <p class="mt-1 text-sm text-slate-400">ZIP-level heat-death aggregates only. No names or exact case locations are exposed.</p>
+            </div>
+            <a href="/map" target="_blank" rel="noopener" class="rounded-xl border border-sky-300/30 px-3 py-2 text-sm font-semibold text-sky-200 hover:bg-sky-400/10">Open map</a>
+          </div>
+        </div>
+
+        <div id="mapShell" class="relative h-[560px] w-full bg-slate-900 sm:h-[620px]">
+          <button id="mapOverlay" type="button" class="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/70 px-6 text-center backdrop-blur-sm md:hidden">
+            <span class="rounded-2xl border border-white/20 bg-white/10 px-5 py-4 shadow-xl">
+              <span class="block text-lg font-bold text-white">Tap to interact with the map</span>
+              <span class="mt-1 block text-sm text-slate-300">Use the escape button to return to page scrolling.</span>
+            </span>
+          </button>
+          <button id="mapEscapeButton" type="button" class="absolute right-3 top-3 z-20 rounded-full bg-slate-950/90 px-4 py-2 text-sm font-semibold text-white shadow-lg ring-1 ring-white/20">
+            Stop map interaction
+          </button>
+          <iframe id="mapFrame" src="/map" title="Heat forecast map" class="h-full w-full bg-white"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <section class="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-sky-950/40 p-5 shadow-xl">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="max-w-3xl">
+          <p class="text-xs font-semibold uppercase tracking-[0.25em] text-sky-300">Project purpose</p>
+          <h2 class="mt-2 text-xl font-semibold text-slate-100">A near-term heat risk decision-support dashboard for Las Vegas</h2>
+          <p class="mt-2 text-sm leading-6 text-slate-300">
+            FindHeatMap turns historical coroner records, seasonal heat patterns, recent case trends, and live weather guidance into a simple 14-day outlook. The goal is to help stakeholders quickly understand when heat-related mortality risk may rise, where past impacts have concentrated by ZIP area, and how fresh the underlying source data is.
+          </p>
+        </div>
+        <div class="grid gap-3 text-sm sm:grid-cols-3 lg:min-w-[480px]">
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <p class="text-2xl font-bold text-sky-200">14 days</p>
+            <p class="mt-1 text-slate-400">Forward-looking forecast window</p>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <p class="text-2xl font-bold text-amber-200">7 days</p>
+            <p class="mt-1 text-slate-400">Live weather context</p>
+          </div>
+          <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <p class="text-2xl font-bold text-rose-200">ZIP-level</p>
+            <p class="mt-1 text-slate-400">Privacy-safe map aggregation</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const weeklyForecasts = {{ forecast.get('weekly_forecasts', []) | tojson }};
+    const rawLabels = weeklyForecasts.map(row => row.week_ending);
+    const labels = rawLabels.map(dateText => {
+      const date = new Date(`${dateText}T12:00:00`);
+      return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    });
+    const predicted = weeklyForecasts.map(row => row.predicted_count ?? 0);
+    const ci80Lower = weeklyForecasts.map(row => row.ci_80_lower ?? 0);
+    const ci80Upper = weeklyForecasts.map(row => row.ci_80_upper ?? 0);
+    const ci95Lower = weeklyForecasts.map(row => row.ci_95_lower ?? 0);
+    const ci95Upper = weeklyForecasts.map(row => row.ci_95_upper ?? 0);
+
+    function displayPrediction(value) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric)) return 'n/a';
+      const whole = Math.floor(numeric);
+      const decimal = numeric - whole;
+      if (decimal > 0.7) return String(Math.ceil(numeric));
+      return `~${Math.round(numeric)}`;
+    }
+
+    const errorBarPlugin = {
+      id: 'errorBars',
+      afterDatasetsDraw(chart) {
+        const {ctx, scales: {x, y}} = chart;
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        meta.data.forEach((bar, index) => {
+          const xPos = bar.x;
+          const cap = 8;
+          const drawInterval = (low, high, width, strokeStyle) => {
+            const yLow = y.getPixelForValue(low);
+            const yHigh = y.getPixelForValue(high);
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            ctx.moveTo(xPos, yHigh);
+            ctx.lineTo(xPos, yLow);
+            ctx.moveTo(xPos - cap, yHigh);
+            ctx.lineTo(xPos + cap, yHigh);
+            ctx.moveTo(xPos - cap, yLow);
+            ctx.lineTo(xPos + cap, yLow);
+            ctx.stroke();
+          };
+          drawInterval(ci95Lower[index], ci95Upper[index], 2, 'rgba(226, 232, 240, 0.55)');
+          drawInterval(ci80Lower[index], ci80Upper[index], 3, 'rgba(125, 211, 252, 0.95)');
+        });
+        ctx.restore();
+      }
+    };
+
+    const ctx = document.getElementById('forecastChart');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Predicted deaths',
+          data: predicted,
+          borderWidth: 1,
+          borderRadius: 12
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#e2e8f0' } },
+          tooltip: {
+            callbacks: {
+              label(context) {
+                return `Predicted: ${displayPrediction(context.raw)}`;
+              },
+              afterBody(context) {
+                const i = context[0].dataIndex;
+                return [
+                  `Week ending: ${rawLabels[i]}`,
+                  `Bright line, 80% range: ${displayPrediction(ci80Lower[i])} – ${displayPrediction(ci80Upper[i])}`,
+                  `Pale line, 95% range: ${displayPrediction(ci95Lower[i])} – ${displayPrediction(ci95Upper[i])}`
+                ];
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148, 163, 184, 0.15)' } },
+          y: { beginAtZero: true, ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148, 163, 184, 0.15)' } }
+        }
+      },
+      plugins: [errorBarPlugin]
+    });
+
+    const mapFrame = document.getElementById('mapFrame');
+    const mapOverlay = document.getElementById('mapOverlay');
+    const mapEscapeButton = document.getElementById('mapEscapeButton');
+
+    function enableMapInteraction() {
+      mapFrame.style.pointerEvents = 'auto';
+      mapOverlay.classList.add('hidden-mobile-overlay');
+      mapEscapeButton.classList.add('active');
+    }
+
+    function disableMapInteraction() {
+      mapFrame.style.pointerEvents = 'none';
+      mapOverlay.classList.remove('hidden-mobile-overlay');
+      mapEscapeButton.classList.remove('active');
+    }
+
+    if (mapOverlay && mapEscapeButton) {
+      mapOverlay.addEventListener('click', enableMapInteraction);
+      mapEscapeButton.addEventListener('click', disableMapInteraction);
+    }
+  </script>
+</body>
+</html>
